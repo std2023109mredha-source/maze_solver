@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>محاكي حل المتاهة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0d1117;
+    --card: #111827;
+    --border: #1f2d3d;
+    --cyan: #00f5ff;
+    --cyan-dim: rgba(0,245,255,0.12);
+    --green: #00ff88;
+    --green-dim: rgba(0,255,136,0.12);
+    --orange: #ff6b35;
+    --purple: #a855f7;
+    --red: #ff3366;
+    --wall: #0a1628;
+    --wall-border: #1a3050;
+    --text: #e2e8f0;
+    --muted: #4a5568;
+    --cell: 36px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cairo', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* Animated starfield */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: white;
+    animation: twinkle var(--d, 3s) ease-in-out infinite;
+    opacity: 0;
+  }
+  @keyframes twinkle {
+    0%,100%{opacity:0;transform:scale(0.5)}
+    50%{opacity:var(--o,0.6);transform:scale(1)}
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem 1rem;
+    gap: 1.5rem;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    text-align: center;
+    position: relative;
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .logo-icon {
+    width: 50px;
+    height: 50px;
+    border: 2px solid var(--cyan);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    box-shadow: 0 0 20px rgba(0,245,255,0.3), inset 0 0 20px rgba(0,245,255,0.05);
+    animation: pulse-border 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%,100%{box-shadow: 0 0 20px rgba(0,245,255,0.3), inset 0 0 20px rgba(0,245,255,0.05)}
+    50%{box-shadow: 0 0 35px rgba(0,245,255,0.6), inset 0 0 30px rgba(0,245,255,0.1)}
+  }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--cyan) 0%, var(--green) 60%, var(--cyan) 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shimmer 3s linear infinite;
+    letter-spacing: 2px;
+  }
+
+  @keyframes shimmer {
+    0%{background-position:0% center}
+    100%{background-position:200% center}
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 0.3rem;
+  }
+
+  /* ===== CONTROLS PANEL ===== */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.4rem 1.8rem;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .control-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+
+font-family: 'Orbitron', monospace;
+  }
+
+  .mode-btns {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .mode-btn {
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Cairo', sans-serif;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .mode-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .mode-btn.active-wall { border-color: var(--orange); color: var(--orange); background: rgba(255,107,53,0.1); box-shadow: 0 0 12px rgba(255,107,53,0.2); }
+  .mode-btn.active-start { border-color: var(--green); color: var(--green); background: rgba(0,255,136,0.1); box-shadow: 0 0 12px rgba(0,255,136,0.2); }
+  .mode-btn.active-end { border-color: var(--red); color: var(--red); background: rgba(255,51,102,0.1); box-shadow: 0 0 12px rgba(255,51,102,0.2); }
+
+  .divider {
+    width: 1px;
+    height: 50px;
+    background: var(--border);
+  }
+
+  .algo-select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-family: 'Cairo', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    min-width: 130px;
+    text-align: center;
+  }
+
+  .algo-select:focus { border-color: var(--cyan); }
+
+  .speed-slider {
+    -webkit-appearance: none;
+    width: 100px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+  }
+  .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+    cursor: pointer;
+  }
+
+  /* Action buttons */
+  .action-btns {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    padding: 0.6rem 1.4rem;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Cairo', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.1);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn:hover::after { opacity: 1; }
+
+  .btn-solve {
+    background: linear-gradient(135deg, var(--cyan), #0088aa);
+    color: #000;
+    box-shadow: 0 4px 20px rgba(0,245,255,0.3);
+  }
+  .btn-solve:hover { box-shadow: 0 4px 30px rgba(0,245,255,0.5); transform: translateY(-1px); }
+
+  .btn-generate {
+    background: linear-gradient(135deg, var(--purple), #7c3aed);
+    color: white;
+    box-shadow: 0 4px 20px rgba(168,85,247,0.3);
+  }
+  .btn-generate:hover { box-shadow: 0 4px 30px rgba(168,85,247,0.5); transform: translateY(-1px); }
+
+  .btn-clear {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-clear:hover { border-color: var(--red); color: var(--red); }
+
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  /* ===== STATS BAR ===== */
+  .stats-bar {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+  }
+
+  .stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--cyan);
+    text-shadow: 0 0 15px var(--cyan);
+    transition: all 0.3s;
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* ===== LEGEND ===== */
+  .legend {
+    display: flex;
+    gap: 1.2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+
+  /* ===== MAZE GRID ===== */
+  .maze-wrapper {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.5rem;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,245,255,0.05);
+  }
+
+  .maze-wrapper::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+
+  .maze-container {
+    overflow: auto;
+    max-width: 90vw;
+    max-height: 65vh;
+  }
+
+  #maze {
+    display: grid;
+    gap: 2px;
+    user-select: none;
+  }
+
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.1s, transform 0.1s, box-shadow 0.2s;
+    position: relative;
+  }
+
+  /* Cell types */
+  .cell-empty {
+    background: #0d1a2e;
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  .cell-empty:hover { background: #152238; transform: scale(0.95); }
+
+  .cell-wall {
+    background: linear-gradient(135deg, #0a1628, #152540);
+    border: 1px solid #1a3050;
+    box-shadow: inset 0 0 8px rgba(0,0,0,0.5);
+  }
+
+  .cell-start {
+    background: linear-gradient(135deg, var(--green), #00cc66);
+    box-shadow: 0 0 15px rgba(0,255,136,0.5);
+    animation: pulse-start 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-start {
+    0%,100%{box-shadow:0 0 15px rgba(0,255,136,0.5)}
+    50%{box-shadow:0 0 25px rgba(0,255,136,0.8)}
+  }
+
+  .cell-end {
+    background: linear-gradient(135deg, var(--red), #cc0044);
+    box-shadow: 0 0 15px rgba(255,51,102,0.5);
+    animation: pulse-end 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-end {
+    0%,100%{box-shadow:0 0 15px rgba(255,51,102,0.5)}
+    50%{box-shadow:0 0 25px rgba(255,51,102,0.8)}
+  }
+
+  .cell-visited {
+    background: linear-gradient(135deg, #0a2a4a, #0d3360);
+    border: 1px solid rgba(0,245,255,0.15);
+    animation: visitAnim 0.3s ease both;
+  }
+
+  @keyframes visitAnim {
+    0%{transform:scale(0.3);opacity:0;background:#00f5ff}
+    50%{transform:scale(1.1)}
+    100%{transform:scale(1);opacity:1}
+  }
+
+  .cell-path {
+    background: linear-gradient(135deg, var(--cyan), #00aaff);
+    box-shadow: 0 0 12px rgba(0,245,255,0.4);
+    animation: pathAnim 0.4s ease both;
+  }
+
+  @keyframes pathAnim {
+    0%{transform:scale(0);opacity:0;background:#fff}
+    60%{transform:scale(1.2)}
+    100%{transform:scale(1);opacity:1}
+  }
+
+  /* ===== STATUS MESSAGE ===== */
+  .status-msg {
+    text-align: center;
+    font-size: 0.85rem;
+    min-height: 1.5rem;
+    transition: all 0.3s;
+  }
+
+  .status-msg.success { color: var(--green); text-shadow: 0 0 10px var(--green); }
+  .status-msg.error { color: var(--red); text-shadow: 0 0 10px var(--red); }
+  .status-msg.info { color: var(--cyan); }
+  .status-msg.running { color: var(--orange); }
+
+  /* ===== HOW TO USE ===== */
+  .how-to {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1rem 1.5rem;
+    max-width: 900px;
+    width: 100%;
+  }
+
+  .how-title {
+    font-size: 0.75rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-family: 'Orbitron', monospace;
+    margin-bottom: 0.7rem;
+  }
+
+  .how-steps {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .how-step {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(0,245,255,0.3);
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-family: 'Orbitron', monospace;
+    flex-shrink: 0;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 600px) {
+    :root { --cell: 28px; }
+    .divider { display: none; }
+    h1 { font-size: 1.2rem; letter-spacing: 1px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- Starfield -->
+<div class="stars" id="stars"></div>
+
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-line">
+      <div class="logo-icon">🧩</div>
+      <h1>MAZE SOLVER</h1>
+    </div>
+    <p class="subtitle">محاكي حل المتاهة · خوارزميات BFS & DFS & A*</p>
+  </header>
+
+  <!-- Controls Panel -->
+  <div class="panel">
+
+    <!-- Drawing mode -->
+    <div class="control-group">
+      <span class="control-label">وضع الرسم</span>
+      <div class="mode-btns">
+        <button class="mode-btn active-wall" id="modeWall" onclick="setMode('wall')">🧱 جدار</button>
+        <button class="mode-btn" id="modeStart" onclick="setMode('start')">🟢 بداية</button>
+        <button class="mode-btn" id="modeEnd" onclick="setMode('end')">🔴 نهاية</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Algorithm -->
+    <div class="control-group">
+      <span class="control-label">الخوارزمية</span>
+      <select class="algo-select" id="algoSelect">
+        <option value="bfs">BFS - عرض أولاً</option>
+        <option value="dfs">DFS - عمق أولاً</option>
+        <option value="astar">A* - الأمثل</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Speed -->
+    <div class="control-group">
+      <span class="control-label">السرعة</span>
+      <input type="range" class="speed-slider" id="speedSlider" min="1" max="10" value="5">
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Actions -->
+    <div class="control-group">
+      <span class="control-label">إجراءات</span>
+      <div class="action-btns">
+        <button class="btn btn-solve" id="btnSolve" onclick="solve()">⚡ حل</button>
+        <button class="btn btn-generate" onclick="generateMaze()">🎲 توليد</button>
+        <button class="btn btn-clear" onclick="clearAll()">🗑 مسح</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar">
+    <div class="stat">
+      <span class="stat-value" id="statVisited">0</span>
+      <span class="stat-label">خلايا مزارة</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statPath">0</span>
+      <span class="stat-label">طول المسار</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statTime">0ms</span>
+      <span class="stat-label">الوقت</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statGrid">20×20</span>
+      <span class="stat-label">حجم الشبكة</span>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-msg info" id="statusMsg">اختر وضع الرسم وارسم جدارانك، ثم اضغط حل</div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#0d1a2e;border:1px solid #1a3050"></div> فراغ</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#152540"></div> جدار</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> بداية</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> نهاية</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#0d3360"></div> مزار</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--cyan)"></div> المسار</div>
+  </div>
+
+  <!-- Maze Grid -->
+  <div class="maze-wrapper">
+    <div class="maze-container">
+      <div id="maze"></div>
+    </div>
+  </div>
+
+  <!-- How to use -->
+  <div class="how-to">
+    <div class="how-title">كيف تستخدم المحاكي</div>
+    <div class="how-steps">
+      <div class="how-step"><div class="step-num">1</div> اختر وضع "بداية" وانقر خلية</div>
+      <div class="how-step"><div class="step-num">2</div> اختر وضع "نهاية" وانقر خلية</div>
+      <div class="how-step"><div class="step-num">3</div> اختر وضع "جدار" وارسم العوائق</div>
+      <div class="how-step"><div class="step-num">4</div> اختر الخوارزمية واضغط حل</div>
+      <div class="how-step"><div class="step-num">5</div> أو اضغط "توليد" لمتاهة تلقائية</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===========================
+// CONFIG
+
+// ===========================
+const ROWS = 20, COLS = 20;
+let grid = [];
+let startCell = null, endCell = null;
+let currentMode = 'wall';
+let isRunning = false;
+let isMouseDown = false;
+let animTimeouts = [];
+
+// ===========================
+// STARS
+// ===========================
+(function createStars() {
+  const container = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random() * 2 + 1;
+    s.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%; top:${Math.random()*100}%;
+      --d:${2+Math.random()*4}s; --o:${0.3+Math.random()*0.5};
+      animation-delay:${Math.random()*4}s;
+    `;
+    container.appendChild(s);
+  }
+})();
+
+// ===========================
+// GRID INIT
+// ===========================
+function initGrid() {
+  grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      grid[r][c] = { type: 'empty', row: r, col: c };
+    }
+  }
+  startCell = null;
+  endCell = null;
+  renderGrid();
+  updateStats(0, 0, '0ms');
+  document.getElementById('statGrid').textContent = ${COLS}×${ROWS};
+}
+
+function renderGrid() {
+  const mazeEl = document.getElementById('maze');
+  mazeEl.style.gridTemplateColumns = repeat(${COLS}, var(--cell));
+  mazeEl.innerHTML = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = cell-${r}-${c};
+      updateCellVisual(cell, grid[r][c].type);
+
+      cell.addEventListener('mousedown', (e) => { e.preventDefault(); isMouseDown = true; handleCellClick(r, c); });
+      cell.addEventListener('mouseenter', () => { if (isMouseDown) handleCellDrag(r, c); });
+      cell.addEventListener('touchstart', (e) => { e.preventDefault(); handleCellClick(r, c); }, { passive: false });
+      cell.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const t = e.touches[0];
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if (el && el.id.startsWith('cell-')) {
+          const [, row, col] = el.id.split('-');
+          handleCellDrag(parseInt(row), parseInt(col));
+        }
+      }, { passive: false });
+
+      mazeEl.appendChild(cell);
+    }
+  }
+}
+
+document.addEventListener('mouseup', () => isMouseDown = false);
+
+function updateCellVisual(cellEl, type) {
+  cellEl.className = 'cell cell-' + type;
+  if (type === 'start') cellEl.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;height:100%;font-size:1rem">🟢</span>';
+  else if (type === 'end') cellEl.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;height:100%;font-size:1rem">🔴</span>';
+  else cellEl.innerHTML = '';
+}
+
+// ===========================
+// CELL INTERACTION
+// ===========================
+function handleCellClick(r, c) {
+  if (isRunning) return;
+  const cell = grid[r][c];
+  const cellEl = document.getElementById(`cell-${r}-${c}`);
+
+  if (currentMode === 'start') {
+    if (startCell) {
+      const old = document.getElementById(`cell-${startCell.row}-${startCell.col}`);
+      grid[startCell.row][startCell.col].type = 'empty';
+      updateCellVisual(old, 'empty');
+    }
+    if (cell.type === 'end') { endCell = null; }
+    cell.type = 'start';
+    startCell = cell;
+    updateCellVisual(cellEl, 'start');
+  }
+  else if (currentMode === 'end') {
+    if (endCell) {
+      const old = document.getElementById(`cell-${endCell.row}-${endCell.col}`);
+      grid[endCell.row][endCell.col].type = 'empty';
+      updateCellVisual(old, 'empty');
+    }
+    if (cell.type === 'start') { startCell = null; }
+    cell.type = 'end';
+    endCell = cell;
+    updateCellVisual(cellEl, 'end');
+  }
+  else if (currentMode === 'wall') {
+    if (cell.type === 'start' || cell.type === 'end') return;
+    const newType = cell.type === 'wall' ? 'empty' : 'wall';
+    cell.type = newType;
+    updateCellVisual(cellEl, newType);
+  }
+}
+
+function handleCellDrag(r, c) {
+
+if (isRunning || currentMode !== 'wall') return;
+  const cell = grid[r][c];
+  if (cell.type === 'start' || cell.type === 'end') return;
+  cell.type = 'wall';
+  updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'wall');
+}
+
+// ===========================
+// MODE
+// ===========================
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.className = 'mode-btn';
+  });
+  if (mode === 'wall') document.getElementById('modeWall').classList.add('active-wall');
+  if (mode === 'start') document.getElementById('modeStart').classList.add('active-start');
+  if (mode === 'end') document.getElementById('modeEnd').classList.add('active-end');
+}
+
+// ===========================
+// CLEAR & RESET
+// ===========================
+function clearAll() {
+  if (isRunning) return;
+  clearAnimations();
+  initGrid();
+  setStatus('تم المسح. ابدأ برسم متاهتك!', 'info');
+}
+
+function clearPath() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = grid[r][c];
+      if (cell.type === 'visited' || cell.type === 'path') {
+        cell.type = 'empty';
+        updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'empty');
+      }
+    }
+  }
+}
+
+function clearAnimations() {
+  animTimeouts.forEach(t => clearTimeout(t));
+  animTimeouts = [];
+}
+
+// ===========================
+// GENERATE MAZE (Recursive Backtracker)
+// ===========================
+function generateMaze() {
+  if (isRunning) return;
+  clearAnimations();
+
+  // Fill all with walls
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      grid[r][c].type = 'wall';
+      updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'wall');
+    }
+
+  startCell = null; endCell = null;
+
+  // Recursive backtracker on odd cells
+  const visited = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+
+  function carve(r, c) {
+    visited[r][c] = true;
+    grid[r][c].type = 'empty';
+    updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'empty');
+
+    const dirs = [[0,2],[0,-2],[2,0],[-2,0]].sort(() => Math.random()-0.5);
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && !visited[nr][nc]) {
+        grid[r+dr/2][c+dc/2].type = 'empty';
+        updateCellVisual(document.getElementById(`cell-${r+dr/2}-${c+dc/2}`), 'empty');
+        carve(nr, nc);
+      }
+    }
+  }
+
+  carve(1, 1);
+
+  // Set start and end
+  grid[1][1].type = 'start';
+  startCell = grid[1][1];
+  updateCellVisual(document.getElementById('cell-1-1'), 'start');
+
+  const er = ROWS % 2 === 0 ? ROWS-2 : ROWS-2;
+  const ec = COLS % 2 === 0 ? COLS-2 : COLS-2;
+  grid[er][ec].type = 'end';
+  endCell = grid[er][ec];
+  updateCellVisual(document.getElementById(`cell-${er}-${ec}`), 'end');
+
+  setStatus('تم توليد المتاهة! اضغط حل لإيجاد المسار 🎯', 'info');
+  updateStats(0, 0, '0ms');
+}
+
+// ===========================
+// SOLVE
+// ===========================
+async function solve() {
+  if (isRunning) return;
+  if (!startCell || !endCell) {
+    setStatus('⚠️ حدد نقطة البداية والنهاية أولاً!', 'error');
+    return;
+  }
+
+  clearAnimations();
+  clearPath();
+
+  const algo = document.getElementById('algoSelect').value;
+  const speed = 11 - document.getElementById('speedSlider').value;
+  const delay = speed * 8;
+
+  isRunning = true;
+  document.getElementById('btnSolve').disabled = true;
+  setStatus(`جاري تشغيل خوارزمية ${algo.toUpperCase()}...`, 'running');
+
+  const startTime = performance.now();
+  let result;
+
+  if (algo === 'bfs') result = bfs();
+  else if (algo === 'dfs') result = dfs();
+  else result = astar();
+
+  const { visitedOrder, path } = result;
+
+  // Animate visited
+  let visitCount = 0;
+  for (let i = 0; i < visitedOrder.length; i++) {
+    const t = setTimeout(() => {
+      const [r, c] = visitedOrder[i];
+      if (grid[r][c].type !== 'start' && grid[r][c].type !== 'end') {
+        grid[r][c].type = 'visited';
+        updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'visited');
+      }
+      visitCount++;
+      document.getElementById('statVisited').textContent = visitCount;
+    }, i * delay);
+    animTimeouts.push(t);
+  }
+
+  // Animate path
+  const pathStart = visitedOrder.length * delay;
+  if (path.length > 0) {
+    for (let i = 0; i < path.length; i++) {
+      const t = setTimeout(() => {
+        const [r, c] = path[i];
+        if (grid[r][c].type !== 'start' && grid[r][c].type !== 'end') {
+          grid[r][c].type = 'path';
+          updateCellVisual(document.getElementById(`cell-${r}-${c}`), 'path');
+        }
+        document.getElementById('statPath').textContent = i + 1;
+        if (i === path.length - 1) {
+          const elapsed = Math.round(performance.now() - startTime);
+          document.getElementById('statTime').textContent = elapsed + 'ms';
+          setStatus(`✅ تم إيجاد المسار! الطول: ${path.length} خطوة، زيارات: ${visitedOrder.length}`, 'success');
+          isRunning = false;
+          document.getElementById('btnSolve').disabled = false;
+        }
+      }, pathStart + i * (delay * 1.5));
+      animTimeouts.push(t);
+    }
+  } else {
+    const t = setTimeout(() => {
+      const elapsed = Math.round(performance.now() - startTime);
+      document.getElementById('statTime').textContent = elapsed + 'ms';
+      setStatus('❌ لا يوجد مسار! المتاهة مغلقة.', 'error');
+      isRunning = false;
+      document.getElementById('btnSolve').disabled = false;
+    }, pathStart);
+    animTimeouts.push(t);
+  }
+}
+
+// ===========================
+// BFS
+// ===========================
+function bfs() {
+  const queue = [[startCell.row, startCell.col]];
+  const visited = new Set();
+  const parent = {};
+  const visitedOrder = [];
+
+  visited.add(`${startCell.row},${startCell.col}`);
+
+  const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+
+  while (queue.length > 0) {
+    const [r, c] = queue.shift();
+    visitedOrder.push([r, c]);
+
+    if (r === endCell.row && c === endCell.col) break;
+
+    for (const [dr, dc] of dirs) {
+      const nr = r+dr, nc = c+dc;
+      const key = ${nr},${nc};
+      if (nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !visited.has(key) && grid[nr][nc].type !== 'wall') {
+        visited.add(key);
+        parent[key] = [r, c];
+        queue.push([nr, nc]);
+      }
+    }
+  }
+
+  return { visitedOrder, path: buildPath(parent) };
+}
+
+// ===========================
+// DFS
+// ===========================
+function dfs() {
+  const stack = [[startCell.row, startCell.col]];
+  const visited = new Set();
+  const parent = {};
+  const visitedOrder = [];
+
+  visited.add(`${startCell.row},${startCell.col}`);
+
+  const dirs = [[0,1],[1,0],[0,-1],[-1,0]];
+
+  while (stack.length > 0) {
+    const [r, c] = stack.pop();
+    visitedOrder.push([r, c]);
+
+    if (r === endCell.row && c === endCell.col) break;
+
+    for (const [dr, dc] of dirs) {
+      const nr = r+dr, nc = c+dc;
+      const key = ${nr},${nc};
+      if (nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !visited.has(key) && grid[nr][nc].type !== 'wall') {
+        visited.add(key);
+        parent[key] = [r, c];
+        stack.push([nr, nc]);
+      }
+    }
+  }
+
+  return { visitedOrder, path: buildPath(parent) };
+}
+
+// ===========================
+// A*
+// ===========================
+function astar() {
+  const h = (r, c) => Math.abs(r - endCell.row) + Math.abs(c - endCell.col);
+
+  const open = [[h(startCell.row, startCell.col), 0, startCell.row, startCell.col]];
+  const gScore = {};
+  const parent = {};
+  const visited = new Set();
+  const visitedOrder = [];
+
+  gScore[`${startCell.row},${startCell.col}`] = 0;
+  const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+
+  while (open.length > 0) {
+    open.sort((a,b) => a[0]-b[0]);
+    const [, g, r, c] = open.shift();
+    const key = ${r},${c};
+
+    if (visited.has(key)) continue;
+    visited.add(key);
+    visitedOrder.push([r, c]);
+
+    if (r === endCell.row && c === endCell.col) break;
+
+    for (const [dr, dc] of dirs) {
+      const nr = r+dr, nc = c+dc;
+      const nkey = ${nr},${nc};
+      if (nr>=0 && nr<ROWS && nc>=0 && nc<COLS && !visited.has(nkey) && grid[nr][nc].type !== 'wall') {
+        const ng = g + 1;
+        if (gScore[nkey] === undefined || ng < gScore[nkey]) {
+
+gScore[nkey] = ng;
+          parent[nkey] = [r, c];
+          open.push([ng + h(nr, nc), ng, nr, nc]);
+        }
+      }
+    }
+  }
+
+  return { visitedOrder, path: buildPath(parent) };
+}
+
+// ===========================
+// BUILD PATH
+// ===========================
+function buildPath(parent) {
+  const path = [];
+  let curr = ${endCell.row},${endCell.col};
+  const startKey = ${startCell.row},${startCell.col};
+
+  if (!parent[curr]) return [];
+
+  while (curr !== startKey) {
+    const [r, c] = curr.split(',').map(Number);
+    path.unshift([r, c]);
+    const p = parent[curr];
+    curr = ${p[0]},${p[1]};
+  }
+
+  return path;
+}
+
+// ===========================
+// UI HELPERS
+// ===========================
+function setStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = status-msg ${type};
+}
+
+function upda9teStats(visited, path, time) {
+  document.getElementById('statVisited').textContent = visited;
+  document.getElementById('statPath').textContent = path;
+  document.getElementById('statTime').textContent = time;
+}
+
+// ===========================
+// INIT
+// ===========================
+initGrid();
+setStatus('مرحباً! ابدأ برسم متاهتك أو اضغط "توليد" لمتاهة عشوائية 🚀', 'info');
+</script>
+</body>
+</html>
